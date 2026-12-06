@@ -20,6 +20,8 @@ int main() {
     }
     printf("Finished adding integers to the array.\n");
 
+    //printf("Current value : %d\n", test_array[1000]);
+
     printf("Removing 1 million integers from the array...\n");
     for (int i = 0; i < 1000000; i++) {
         if (size > 0) {
