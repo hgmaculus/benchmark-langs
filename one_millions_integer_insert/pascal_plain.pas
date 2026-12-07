@@ -1,4 +1,4 @@
-program c_test_malloc_pas;
+program pascal_plain;
 
 {$mode objfpc}{$H+}
 
