@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Benchmark perf stat — Comparativa Multi-Lenguaje</title>
+  <title>Benchmark perf stat — Visor CSV</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
   <style>
@@ -74,7 +74,7 @@
       border: 1.5px dashed #334463;
       background: rgba(26, 35, 51, 0.55);
       border-radius: 10px;
-      padding: 18px;
+      padding: 22px;
       text-align: center;
       cursor: pointer;
       transition: border-color 0.2s, background 0.2s;
@@ -83,7 +83,7 @@
       border-color: var(--accent);
       background: rgba(56, 189, 248, 0.08);
     }
-    .dropzone p { font-size: 0.9rem; color: var(--text); pointer-events: none; }
+    .dropzone p { font-size: 0.92rem; color: var(--text); pointer-events: none; }
     .dropzone small { display: block; color: var(--muted); margin-top: 4px; font-size: 0.8rem; pointer-events: none; }
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -104,6 +104,7 @@
       transition: border-color 0.15s, background 0.15s;
     }
     button:hover, select:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; border-color: var(--border); }
     button.primary {
       background: #0284c7;
       border-color: #0369a1;
@@ -118,6 +119,27 @@
       display: none;
     }
     .status-msg.error { color: var(--danger); }
+
+    /* Empty State */
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 42px 24px;
+      text-align: center;
+      margin-bottom: 24px;
+      color: var(--muted);
+    }
+    .empty-state h2 {
+      color: var(--text);
+      font-size: 1.1rem;
+      margin-bottom: 8px;
+    }
+    .empty-state p {
+      font-size: 0.88rem;
+      max-width: 640px;
+      margin: 0 auto 14px;
+    }
 
     /* KPI Grid */
     .kpi-grid {
@@ -200,6 +222,7 @@
       background: transparent;
     }
     .del-btn:hover { color: var(--danger); border-color: var(--danger); }
+    .hidden { display: none !important; }
     @media (max-width: 600px) {
       .charts-two-col { grid-template-columns: 1fr; }
     }
@@ -209,14 +232,14 @@
   <div class="container">
     <header>
       <div>
-        <h1>Benchmark <code>perf stat</code> — Inserción y Eliminación de 1M Enteros</h1>
-        <p class="subtitle">Comparativa interactiva de contadores de hardware en Linux (<code>xeon2470</code>) con soporte de importación CSV</p>
-        <span class="badge">perf stat -x , -o salida.csv ./binario</span>
+        <h1>Benchmark <code>perf stat</code> — Visor de Contadores de Hardware</h1>
+        <p class="subtitle">Comparativa interactiva desde archivos CSV generados con <code>perf stat -x ,</code></p>
+        <span class="badge">perf stat -x , -e task-clock,page-faults,branch-misses,branches,cpu-cycles,instructions,stalled-cycles-frontend,duration_time -o salida.csv ./binario</span>
       </div>
       <div class="csv-controls">
         <button type="button" id="btnDownloadSample" title="Descargar CSV de ejemplo compatible con perf stat -x ,">Descargar CSV ejemplo</button>
-        <button type="button" id="btnExportCsv" title="Exportar la tabla actual a CSV">Exportar datos actuales</button>
-        <button type="button" id="btnReset" title="Restaurar los 5 benchmarks originales">Restaurar iniciales</button>
+        <button type="button" id="btnExportCsv" title="Exportar la tabla actual a CSV" disabled>Exportar consolidado</button>
+        <button type="button" id="btnClearAll" title="Vaciar todas las ejecuciones cargadas" disabled>Limpiar todo</button>
       </div>
     </header>
 
@@ -226,10 +249,10 @@
         <div class="csv-title">Cargar resultados desde CSV generado por <code>perf stat</code></div>
         <div class="csv-controls">
           <label style="font-size:0.83rem; color:var(--muted);">
-            Modo de carga:
+            Al cargar archivos:
             <select id="importMode">
-              <option value="replace">Reemplazar datos actuales</option>
-              <option value="append" selected>Agregar / actualizar ejecuciones</option>
+              <option value="replace" selected>Reemplazar vista (solo nuevos CSV)</option>
+              <option value="append">Acumular con los ya cargados</option>
             </select>
           </label>
           <button type="button" class="primary" id="btnSelectFiles">Seleccionar archivo(s) .csv</button>
@@ -238,95 +261,105 @@
       </div>
       <div class="dropzone" id="dropzone">
         <p>Arrastrá y soltá aquí uno o varios archivos CSV de <code>perf stat</code>, o hacé clic para elegirlos</p>
-        <small>Soporta salida estándar de <code>perf stat -x ,</code> (o <code>;</code>), múltiples archivos (uno por lenguaje) o un CSV consolidado.</small>
+        <small>Soporta salida estándar de <code>perf stat -x ,</code> (o <code>;</code>), múltiples archivos (uno por lenguaje/ejecución) o un CSV consolidado.</small>
       </div>
       <div class="status-msg" id="statusMsg"></div>
     </section>
 
-    <!-- KPI Cards -->
-    <section class="kpi-grid" id="kpiGrid"></section>
-
-    <!-- Primary Metric Explorer -->
-    <section class="chart-section">
-      <div class="section-top">
-        <div class="section-title" id="mainChartTitle">Comparativa por Métrica de Hardware</div>
-        <div class="csv-controls">
-          <label style="font-size:0.83rem; color:var(--muted);">
-            Métrica:
-            <select id="metricSelect">
-              <option value="elapsedMs">Tiempo total transcurrido (ms)</option>
-              <option value="taskClockMs">Task Clock CPU (ms)</option>
-              <option value="cycles">Ciclos de CPU (cpu-cycles)</option>
-              <option value="instructions">Instrucciones ejecutadas</option>
-              <option value="ipc">IPC (Instrucciones por ciclo)</option>
-              <option value="branches">Saltos totales (branches)</option>
-              <option value="branchMisses">Fallos de predicción (branch-misses)</option>
-              <option value="stalledFrontend">Ciclos estancados frontend</option>
-              <option value="pageFaults">Fallos de página (page-faults)</option>
-            </select>
-          </label>
-          <label style="font-size:0.83rem; color:var(--muted);">
-            Escala:
-            <select id="scaleSelect">
-              <option value="linear">Lineal</option>
-              <option value="logarithmic">Logarítmica</option>
-            </select>
-          </label>
-        </div>
-      </div>
-      <div class="chart-wrap">
-        <canvas id="mainChart"></canvas>
-      </div>
+    <!-- Empty State -->
+    <section class="empty-state" id="emptyState">
+      <h2>Todavía no hay ejecuciones cargadas</h2>
+      <p>Seleccioná o arrastrá uno o más archivos <code>.csv</code> generados con <code>perf stat -x ,</code> para visualizar las tarjetas resumen, los gráficos comparativos y la tabla detallada de contadores.</p>
+      <code>perf stat -x , -e task-clock,page-faults,branch-misses,branches,cpu-cycles,instructions,stalled-cycles-frontend,duration_time -o rust_vec.csv ./rust_Vec_i32</code>
     </section>
 
-    <!-- Secondary Charts -->
-    <div class="charts-two-col">
+    <!-- Data Views (Hidden until CSV loaded) -->
+    <div id="dashboardContent" class="hidden">
+      <!-- KPI Cards -->
+      <section class="kpi-grid" id="kpiGrid"></section>
+
+      <!-- Primary Metric Explorer -->
       <section class="chart-section">
         <div class="section-top">
-          <div class="section-title">Ciclos vs. Instrucciones (Millones)</div>
+          <div class="section-title" id="mainChartTitle">Comparativa por Métrica de Hardware</div>
+          <div class="csv-controls">
+            <label style="font-size:0.83rem; color:var(--muted);">
+              Métrica:
+              <select id="metricSelect">
+                <option value="elapsedMs">Tiempo total transcurrido (ms)</option>
+                <option value="taskClockMs">Task Clock CPU (ms)</option>
+                <option value="cycles">Ciclos de CPU (cpu-cycles)</option>
+                <option value="instructions">Instrucciones ejecutadas</option>
+                <option value="ipc">IPC (Instrucciones por ciclo)</option>
+                <option value="branches">Saltos totales (branches)</option>
+                <option value="branchMisses">Fallos de predicción (branch-misses)</option>
+                <option value="stalledFrontend">Ciclos estancados frontend</option>
+                <option value="pageFaults">Fallos de página (page-faults)</option>
+              </select>
+            </label>
+            <label style="font-size:0.83rem; color:var(--muted);">
+              Escala:
+              <select id="scaleSelect">
+                <option value="linear">Lineal</option>
+                <option value="logarithmic">Logarítmica</option>
+              </select>
+            </label>
+          </div>
         </div>
         <div class="chart-wrap">
-          <canvas id="cyclesInstrChart"></canvas>
+          <canvas id="mainChart"></canvas>
         </div>
       </section>
+
+      <!-- Secondary Charts -->
+      <div class="charts-two-col">
+        <section class="chart-section">
+          <div class="section-top">
+            <div class="section-title">Ciclos vs. Instrucciones (Millones)</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="cyclesInstrChart"></canvas>
+          </div>
+        </section>
+        <section class="chart-section">
+          <div class="section-top">
+            <div class="section-title">Eficiencia: IPC (Instrucciones / Ciclo)</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="ipcChart"></canvas>
+          </div>
+        </section>
+      </div>
+
+      <!-- Summary Table -->
       <section class="chart-section">
         <div class="section-top">
-          <div class="section-title">Eficiencia: IPC (Instrucciones / Ciclo)</div>
+          <div class="section-title">Tabla Detallada de Contadores (clic en encabezado para ordenar)</div>
+          <span style="font-size:0.8rem; color:var(--muted);">Podés hacer clic en el nombre de una ejecución para renombrarla</span>
         </div>
-        <div class="chart-wrap">
-          <canvas id="ipcChart"></canvas>
+        <div class="table-wrap">
+          <table id="metricsTable">
+            <thead>
+              <tr>
+                <th data-key="label">Lenguaje / Binario</th>
+                <th data-key="elapsedMs">Elapsed (ms)</th>
+                <th data-key="ratio">Ratio vs Más Rápido</th>
+                <th data-key="taskClockMs">Task Clock (ms)</th>
+                <th data-key="cycles">CPU Cycles</th>
+                <th data-key="instructions">Instructions</th>
+                <th data-key="ipc">IPC</th>
+                <th data-key="branches">Branches</th>
+                <th data-key="branchMisses">Branch Misses</th>
+                <th data-key="pageFaults">Page Faults</th>
+                <th data-key="stalledFrontend">Stalled Frontend</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
         </div>
       </section>
     </div>
-
-    <!-- Summary Table -->
-    <section class="chart-section">
-      <div class="section-top">
-        <div class="section-title">Tabla Detallada de Contadores (clic en encabezado para ordenar)</div>
-        <span style="font-size:0.8rem; color:var(--muted);">Podés hacer clic en el nombre de una ejecución para renombrarla</span>
-      </div>
-      <div class="table-wrap">
-        <table id="metricsTable">
-          <thead>
-            <tr>
-              <th data-key="label">Lenguaje / Binario</th>
-              <th data-key="elapsedMs">Elapsed (ms)</th>
-              <th data-key="ratio">Ratio vs Más Rápido</th>
-              <th data-key="taskClockMs">Task Clock (ms)</th>
-              <th data-key="cycles">CPU Cycles</th>
-              <th data-key="instructions">Instructions</th>
-              <th data-key="ipc">IPC</th>
-              <th data-key="branches">Branches</th>
-              <th data-key="branchMisses">Branch Misses</th>
-              <th data-key="pageFaults">Page Faults</th>
-              <th data-key="stalledFrontend">Stalled Frontend</th>
-              <th>Acción</th>
-            </tr>
-          </thead>
-          <tbody id="tableBody"></tbody>
-        </table>
-      </div>
-    </section>
   </div>
 
   <script>
@@ -341,79 +374,6 @@
       '#22d3ee', '#f472b6', '#facc15', '#60a5fa', '#4ade80'
     ];
 
-    const DEFAULT_DATA = [
-      {
-        id: 'c',
-        label: 'C (malloc int)',
-        binary: './c_malloc_sizeof_int',
-        elapsedMs: 7.289,
-        taskClockMs: 6.94,
-        pageFaults: 526,
-        branchMisses: 3946,
-        branches: 7886768,
-        cycles: 13728301,
-        instructions: 21398420,
-        stalledFrontend: 11907616,
-        ipc: 1.56
-      },
-      {
-        id: 'pascal',
-        label: 'Pascal (TList)',
-        binary: './pascal_TList',
-        elapsedMs: 31.004,
-        taskClockMs: 27.95,
-        pageFaults: 550,
-        branchMisses: 1478,
-        branches: 29407854,
-        cycles: 71480441,
-        instructions: 155505688,
-        stalledFrontend: 32791377,
-        ipc: 2.18
-      },
-      {
-        id: 'rust',
-        label: 'Rust (Vec<i32>)',
-        binary: './rust_Vec_i32',
-        elapsedMs: 39.005,
-        taskClockMs: 38.64,
-        pageFaults: 540,
-        branchMisses: 5753,
-        branches: 38049088,
-        cycles: 85510764,
-        instructions: 175684610,
-        stalledFrontend: 27403962,
-        ipc: 2.05
-      },
-      {
-        id: 'cpp',
-        label: 'C++ (std::vector)',
-        binary: './cpp_std_vector',
-        elapsedMs: 45.574,
-        taskClockMs: 44.89,
-        pageFaults: 1114,
-        branchMisses: 152,
-        branches: 18035050,
-        cycles: 119582948,
-        instructions: 156379993,
-        stalledFrontend: 67074171,
-        ipc: 1.31
-      },
-      {
-        id: 'java',
-        label: 'Java (ArrayList)',
-        binary: 'java Java_test_arraylist',
-        elapsedMs: 171.708,
-        taskClockMs: 106.21,
-        pageFaults: 5278,
-        branchMisses: 1273755,
-        branches: 46174424,
-        cycles: 196026523,
-        instructions: 261490553,
-        stalledFrontend: 187061931,
-        ipc: 1.33
-      }
-    ];
-
     const METRIC_META = {
       elapsedMs: { label: 'Tiempo Total Transcurrido (ms)', unit: 'ms', decimals: 2 },
       taskClockMs: { label: 'Task Clock CPU (ms)', unit: 'ms', decimals: 2 },
@@ -426,7 +386,7 @@
       pageFaults: { label: 'Fallos de Página (Page Faults)', unit: '', decimals: 0 }
     };
 
-    let runs = JSON.parse(JSON.stringify(DEFAULT_DATA));
+    let runs = [];
     let sortKey = 'elapsedMs';
     let sortAsc = true;
     let mainChart = null;
@@ -497,7 +457,7 @@
         ['event', 'evento', 'value', 'valor', 'counter', 'language', 'lenguaje', 'label', 'binary'].includes(c)
       );
 
-      // Formato tabular consolidado (como el exportado por este dashboard)
+      // Formato tabular consolidado
       if (hasHeader && (headerCols.includes('elapsedms') || headerCols.includes('elapsed_ms') || headerCols.includes('taskclockms'))) {
         const out = [];
         for (let i = 1; i < lines.length; i++) {
@@ -510,7 +470,7 @@
           const elapsedMs = parseFloat(obj.elapsedms || obj.elapsed_ms || obj.taskclockms) || 0;
           const taskClockMs = parseFloat(obj.taskclockms || obj.task_clock_ms) || elapsedMs;
           out.push({
-            id: label.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + i,
+            id: label.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now() + '_' + i,
             label,
             binary: obj.binary || label,
             elapsedMs,
@@ -553,7 +513,7 @@
         if (!eventName) continue;
         if (!grouped.has(runLabel)) {
           grouped.set(runLabel, {
-            id: runLabel.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + grouped.size,
+            id: runLabel.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now() + '_' + grouped.size,
             label: runLabel,
             binary: runLabel,
             elapsedMs: null,
@@ -660,7 +620,8 @@
         }
       }
 
-      showStatus('Se cargaron ' + parsedAll.length + ' ejecución(es) correctamente desde ' + fileList.length + ' archivo(s).');
+      const modeText = mode === 'replace' ? ' (vista reemplazada)' : ' (acumulado)';
+      showStatus('Se cargaron ' + parsedAll.length + ' ejecución(es) desde ' + fileList.length + ' archivo(s)' + modeText + '.');
       renderAll();
     }
 
@@ -675,13 +636,15 @@
       const slowest = [...(validElapsed.length ? validElapsed : runs)].sort((a, b) => b.elapsedMs - a.elapsedMs)[0];
       const bestIpc = [...runs].sort((a, b) => b.ipc - a.ipc)[0];
       const minCycles = [...runs].filter(r => r.cycles > 0).sort((a, b) => a.cycles - b.cycles)[0] || fastest;
-      const speedup = fastest.elapsedMs > 0 ? (slowest.elapsedMs / fastest.elapsedMs).toFixed(1) + 'x' : '—';
+      const speedup = (fastest.elapsedMs > 0 && runs.length > 1)
+        ? (slowest.elapsedMs / fastest.elapsedMs).toFixed(1) + 'x más rápido que ' + escapeHtml(slowest.label)
+        : 'Ejecución de referencia';
 
       grid.innerHTML = `
         <div class="kpi-card">
           <div class="kpi-label">Más Rápido (Elapsed)</div>
           <div class="kpi-value" style="color:var(--success)">${escapeHtml(fastest.label)}</div>
-          <div class="kpi-sub">${fmtFull(fastest.elapsedMs, 2)} ms (${speedup} más rápido que ${escapeHtml(slowest.label)})</div>
+          <div class="kpi-sub">${fmtFull(fastest.elapsedMs, 2)} ms (${speedup})</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">Mayor Eficiencia (IPC)</div>
@@ -694,9 +657,9 @@
           <div class="kpi-sub">${fmtNum(minCycles.cycles)} ciclos de CPU</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Ejecuciones Comparadas</div>
+          <div class="kpi-label">Ejecuciones Cargadas</div>
           <div class="kpi-value">${runs.length}</div>
-          <div class="kpi-sub">1.000.000 push + 1.000.000 pop</div>
+          <div class="kpi-sub">Desde archivos CSV de perf stat</div>
         </div>
       `;
     }
@@ -751,7 +714,7 @@
               color: '#e6edf7',
               font: { weight: '600', size: 11 },
               formatter: (v) => {
-                if (metricKey !== 'ipc' && minPositive > 0 && v > 0) {
+                if (metricKey !== 'ipc' && minPositive > 0 && v > 0 && runs.length > 1) {
                   const mult = (v / minPositive).toFixed(1);
                   return fmtNum(v, meta.decimals) + ' (' + mult + 'x)';
                 }
@@ -859,7 +822,7 @@
     function renderTable() {
       const tbody = document.getElementById('tableBody');
       if (!runs.length) {
-        tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:var(--muted);">No hay datos cargados.</td></tr>';
+        tbody.innerHTML = '';
         return;
       }
 
@@ -907,6 +870,19 @@
     }
 
     function renderAll() {
+      const hasData = runs.length > 0;
+      document.getElementById('emptyState').classList.toggle('hidden', hasData);
+      document.getElementById('dashboardContent').classList.toggle('hidden', !hasData);
+      document.getElementById('btnExportCsv').disabled = !hasData;
+      document.getElementById('btnClearAll').disabled = !hasData;
+
+      if (!hasData) {
+        if (mainChart) { mainChart.destroy(); mainChart = null; }
+        if (cyclesInstrChart) { cyclesInstrChart.destroy(); cyclesInstrChart = null; }
+        if (ipcChart) { ipcChart.destroy(); ipcChart = null; }
+        return;
+      }
+
       renderKpis();
       renderCharts();
       renderTable();
@@ -989,9 +965,9 @@
         }
       });
 
-      document.getElementById('btnReset').addEventListener('click', () => {
-        runs = JSON.parse(JSON.stringify(DEFAULT_DATA));
-        showStatus('Se restauraron los 5 benchmarks originales.');
+      document.getElementById('btnClearAll').addEventListener('click', () => {
+        runs = [];
+        document.getElementById('statusMsg').style.display = 'none';
         renderAll();
       });
 
@@ -1019,6 +995,7 @@
       });
 
       document.getElementById('btnExportCsv').addEventListener('click', () => {
+        if (!runs.length) return;
         const header = 'label,elapsedMs,taskClockMs,pageFaults,branchMisses,branches,cycles,instructions,stalledFrontend,ipc';
         const rows = runs.map(r =>
           [r.label, r.elapsedMs, r.taskClockMs, r.pageFaults, r.branchMisses, r.branches, r.cycles, r.instructions, r.stalledFrontend, r.ipc].join(',')
