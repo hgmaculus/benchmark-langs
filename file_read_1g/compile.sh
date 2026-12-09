@@ -6,3 +6,4 @@ gcc  c_read.c -o c_read_gcc
 javac Java_read.java 
 #fpc pascal_TList.pas
 fpc pascal_read.pas
+rustc rust_read.rs -o rust_read
