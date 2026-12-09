@@ -1,0 +1,11 @@
+# started on Wed Dec  9 07:27:41 2026
+
+0,,context-switches:u,360380459,100.00,0.0,cs/sec  cs_per_second
+0,,cpu-migrations:u,360380459,100.00,0.0,migrations/sec  migrations_per_second
+64,,page-faults:u,360380459,100.00,177.6,faults/sec  page_faults_per_second
+360.38,msec,task-clock:u,360380459,100.00,1.0,CPUs  CPUs_utilized
+4125,,branch-misses:u,120119892,33.00,0.0,%  branch_miss_rate
+16915284,,branches:u,180583115,50.00,46.9,M/sec  branch_frequency
+96064713,,cpu-cycles:u,180607383,50.00,0.3,GHz  cycles_frequency
+77279030,,instructions:u,180335675,50.00,0.8,instructions  insn_per_cycle
+1007236094,,stalled-cycles-frontend:u,179797344,49.00,10.54,frontend_cycles_idle
