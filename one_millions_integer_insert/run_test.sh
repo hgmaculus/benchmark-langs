@@ -6,3 +6,4 @@ perf stat -x, -o Java_test_arraylist.csv java Java_test_arraylist
 perf stat -x, -o pascal_TList.csv ./pascal_TList
 perf stat -x, -o pascal_plain.csv ./pascal_plain
 perf stat -x, -o rust_Vec_i32.csv ./rust_Vec_i32
+perf stat -x, -o nasm_stack.csv ./nasm_stack 
