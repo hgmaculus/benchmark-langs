@@ -17,5 +17,6 @@ perf stat -x, -o pascal_read.csv ./pascal_read /tmp/input.txt  > /dev/null
 perf stat -x, -o c_read_clang.csv ./c_read_clang /tmp/input.txt  > /dev/null
 perf stat -x, -o c_read_gcc.csv ./c_read_gcc /tmp/input.txt  > /dev/null
 perf stat -x, -o rust_read.csv ./rust_read /tmp/input.txt  > /dev/null
+perf stat -x, -o golang.csv go run golang_read.go /tmp/input.txt  > /dev/null
 
 rm -v /tmp/input.txt
